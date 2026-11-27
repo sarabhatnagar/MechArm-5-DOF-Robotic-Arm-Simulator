@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MechArm — 5-DOF Robotic Arm Kinematics & Dynamics Studio</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <!-- Three.js r128 + OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <!-- Chart.js 4.4 -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <!-- TOP ENGINEERING HEADER BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="5" cy="19" r="2.5"></circle>
+          <circle cx="12" cy="10" r="2"></circle>
+          <circle cx="19" cy="6" r="2"></circle>
+          <path d="M6.8 17.2L10.6 11.6M13.8 9L17.2 7"></path>
+          <path d="M2 21.5h8"></path>
+        </svg>
+      </div>
+      <div>
+        <h1>MECHARM <span class="badge-pro">5-DOF STUDIO</span></h1>
+        <span class="subtitle">Kinematic &amp; Quasi-Static Robotics Workbench</span>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <div class="preset-group" title="Predefined Kinematic Trajectories">
+        <span class="group-label">DEMOS:</span>
+        <button id="btn-preset-home" class="btn btn-sm">Home</button>
+        <button id="btn-preset-pickplace" class="btn btn-sm btn-accent-outline">Pick &amp; Place</button>
+        <button id="btn-preset-circle" class="btn btn-sm btn-accent-outline">Circular Path</button>
+      </div>
+
+      <div class="divider-v"></div>
+
+      <div class="preset-group">
+        <button id="btn-save-config" class="btn btn-sm" title="Export Robot JSON Config">Save Config</button>
+        <label class="btn btn-sm" title="Load Robot JSON Config">
+          Load Config
+          <input type="file" id="input-load-config" accept=".json" hidden />
+        </label>
+        <button id="btn-export-csv" class="btn btn-sm" title="Export Telemetry CSV">Export CSV</button>
+        <button id="btn-help-modal" class="btn btn-sm btn-primary">? Kinematics Docs</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN 3-COLUMN CAD WORKSPACE -->
+  <main class="workstation-grid">
+    <!-- LEFT SIDEBAR: JOINT CONTROLS, DIMENSIONS, MOTION PLANNER -->
+    <aside class="sidebar sidebar-left">
+      <!-- PANEL 1: JOINT ACTUATORS (FK) -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>01 // JOINT ACTUATORS (FK)</h2>
+          <button id="btn-reset-joints" class="btn btn-xs">Reset Home</button>
+        </div>
+        <div id="joint-controls-container" class="panel-body">
+          <!-- Populated dynamically by controls.js -->
+        </div>
+      </section>
+
+      <!-- PANEL 2: MOTION PLANNER & RECORDER -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>02 // MOTION PLANNER</h2>
+          <span id="motion-status-pill" class="pill pill-idle">IDLE</span>
+        </div>
+        <div class="panel-body">
+          <div class="form-row-2">
+            <div class="field">
+              <label for="motion-duration">Duration (s)</label>
+              <input type="number" id="motion-duration" value="2.0" min="0.2" max="15" step="0.1" />
+            </div>
+            <div class="field">
+              <label for="motion-profile">Velocity Profile</label>
+              <select id="motion-profile">
+                <option value="smooth" selected>Smooth (Quintic)</option>
+                <option value="linear">Linear (Trapezoidal-0)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button id="btn-motion-play" class="btn btn-sm btn-primary" disabled>Start</button>
+            <button id="btn-motion-pause" class="btn btn-sm" disabled>Pause</button>
+            <button id="btn-motion-stop" class="btn btn-sm btn-danger" disabled>Stop</button>
+          </div>
+
+          <div class="sub-divider"></div>
+          <div class="sub-header">
+            <span>WAYPOINT SEQUENCER</span>
+            <span id="waypoint-count" class="mono-tag">0 pts</span>
+          </div>
+          <div class="btn-row">
+            <button id="btn-record-wp" class="btn btn-xs">+ Record Pose</button>
+            <button id="btn-play-seq" class="btn btn-xs btn-accent-outline" disabled>Play Sequence</button>
+            <button id="btn-clear-wp" class="btn btn-xs">Clear</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL 3: CONFIGURABLE LINK GEOMETRY -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>03 // LINK DIMENSIONS (mm)</h2>
+          <button id="btn-reset-dims" class="btn btn-xs">Defaults</button>
+        </div>
+        <div class="panel-body">
+          <div class="dim-grid">
+            <div class="field">
+              <label for="dim-l1">L1 Base Height</label>
+              <input type="number" id="dim-l1" value="100" min="40" max="250" step="5" />
+            </div>
+            <div class="field">
+              <label for="dim-l2">L2 Upper Arm</label>
+              <input type="number" id="dim-l2" value="250" min="80" max="450" step="5" />
+            </div>
+            <div class="field">
+              <label for="dim-l3">L3 Forearm</label>
+              <input type="number" id="dim-l3" value="200" min="80" max="450" step="5" />
+            </div>
+            <div class="field">
+              <label for="dim-l4">L4 Wrist Link</label>
+              <input type="number" id="dim-l4" value="100" min="30" max="200" step="5" />
+            </div>
+            <div class="field">
+              <label for="dim-l5">L5 Gripper</label>
+              <input type="number" id="dim-l5" value="80" min="30" max="180" step="5" />
+            </div>
+            <div class="field">
+              <label>Max Reach (R)</label>
+              <input type="text" id="dim-max-reach" value="630 mm" readonly class="readonly-input" />
+            </div>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- CENTER VIEWPORT: 3D THREE.JS SCENE + OVERLAYS -->
+    <section class="viewport-wrapper">
+      <div id="three-canvas-container" class="three-container"></div>
+
+      <!-- FLOATING TOP-LEFT CAMERA & VIEW TOOLBAR -->
+      <div class="viewport-hud hud-top-left">
+        <div class="hud-group">
+          <button id="cam-iso" class="hud-btn active" title="Isometric View">ISO</button>
+          <button id="cam-front" class="hud-btn" title="Front View (+X)">FRONT</button>
+          <button id="cam-side" class="hud-btn" title="Side View (+Y)">SIDE</button>
+          <button id="cam-top" class="hud-btn" title="Top View (+Z)">TOP</button>
+          <button id="cam-reset" class="hud-btn" title="Reset Camera">RESET</button>
+        </div>
+        <div class="hud-group">
+          <label class="hud-toggle"><input type="checkbox" id="chk-grid" checked /> Grid</label>
+          <label class="hud-toggle"><input type="checkbox" id="chk-axes" checked /> World Axes</label>
+          <label class="hud-toggle"><input type="checkbox" id="chk-frames" checked /> Joint Frames</label>
+          <label class="hud-toggle"><input type="checkbox" id="chk-trail" checked /> TCP Trail</label>
+          <label class="hud-toggle"><input type="checkbox" id="chk-workspace" /> 3D Workspace</label>
+        </div>
+      </div>
+
+      <!-- FLOATING TOP-RIGHT LIVE TCP READOUT -->
+      <div class="viewport-hud hud-top-right">
+        <div class="hud-readout-title">TOOL CENTER POINT (WORLD FRAME)</div>
+        <div class="hud-coords">
+          <div><span class="axis-x">X</span> <strong id="hud-tcp-x">0.0</strong> <small>mm</small></div>
+          <div><span class="axis-y">Y</span> <strong id="hud-tcp-y">0.0</strong> <small>mm</small></div>
+          <div><span class="axis-z">Z</span> <strong id="hud-tcp-z">730.0</strong> <small>mm</small></div>
+        </div>
+        <div class="hud-subcoords">
+          <span>Pitch: <strong id="hud-tcp-pitch">0.0°</strong></span>
+          <span>Roll: <strong id="hud-tcp-roll">0.0°</strong></span>
+          <span>Reach: <strong id="hud-tcp-reach">0.0</strong> mm</span>
+        </div>
+      </div>
+
+      <!-- FLOATING BOTTOM-LEFT LEGEND -->
+      <div class="viewport-hud hud-bottom-left">
+        <span>LMB: Orbit | RMB: Pan | Scroll: Zoom</span>
+        <span class="axis-legend">
+          <i class="dot-x"></i>+X Forward
+          <i class="dot-y"></i>+Y Left
+          <i class="dot-z"></i>+Z Up
+        </span>
+      </div>
+    </section>
+
+    <!-- RIGHT SIDEBAR: IK SOLVER, END EFFECTOR, WORKSPACE & ENGINEERING ANALYSIS -->
+    <aside class="sidebar sidebar-right">
+      <!-- PANEL 4: ANALYTICAL INVERSE KINEMATICS (IK) -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>04 // INVERSE KINEMATICS (IK)</h2>
+          <button id="btn-ik-sync" class="btn btn-xs" title="Copy Current TCP to Target">Sync TCP</button>
+        </div>
+        <div class="panel-body">
+          <div class="form-row-3">
+            <div class="field">
+              <label for="ik-x">Target X (mm)</label>
+              <input type="number" id="ik-x" value="280" step="5" />
+            </div>
+            <div class="field">
+              <label for="ik-y">Target Y (mm)</label>
+              <input type="number" id="ik-y" value="120" step="5" />
+            </div>
+            <div class="field">
+              <label for="ik-z">Target Z (mm)</label>
+              <input type="number" id="ik-z" value="220" step="5" />
+            </div>
+          </div>
+
+          <div class="form-row-3">
+            <div class="field">
+              <label for="ik-pitch">Tool Pitch (°)</label>
+              <input type="number" id="ik-pitch" value="90" min="-180" max="180" step="5" />
+            </div>
+            <div class="field">
+              <label for="ik-roll">Tool Roll (°)</label>
+              <input type="number" id="ik-roll" value="0" min="-180" max="180" step="5" />
+            </div>
+            <div class="field">
+              <label for="ik-branch">Elbow Config</label>
+              <select id="ik-branch">
+                <option value="up" selected>Elbow Up</option>
+                <option value="down">Elbow Down</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button id="btn-ik-preview" class="btn btn-sm">Preview Target</button>
+            <button id="btn-ik-solve" class="btn btn-sm btn-primary">Solve &amp; Move</button>
+          </div>
+
+          <div id="ik-feedback" class="status-box status-ok">
+            Ready. Enter target XYZ and pitch angle from +Z axis.
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL 5: END EFFECTOR & OBJECT MANIPULATION -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>05 // GRIPPER &amp; OBJECTS</h2>
+          <span id="gripper-state-badge" class="mono-tag">OPEN</span>
+        </div>
+        <div class="panel-body">
+          <div class="slider-block">
+            <div class="slider-top">
+              <label for="gripper-width">Jaw Opening Width</label>
+              <span id="gripper-width-val" class="mono-val">50 mm</span>
+            </div>
+            <input type="range" id="gripper-width" min="0" max="60" value="50" step="1" />
+          </div>
+
+          <div class="btn-row">
+            <button id="btn-gripper-open" class="btn btn-xs">Open Jaws</button>
+            <button id="btn-gripper-close" class="btn btn-xs">Close Jaws</button>
+            <button id="btn-grasp-toggle" class="btn btn-xs btn-primary">Grasp Nearest</button>
+          </div>
+
+          <div class="sub-divider"></div>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="object-select">Workpiece</label>
+              <select id="object-select">
+                <option value="cube">Aluminum Cube (40mm)</option>
+                <option value="sphere">Steel Sphere (Ø42mm)</option>
+                <option value="cylinder">Brass Cylinder (Ø36mm)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>&nbsp;</label>
+              <button id="btn-move-above-obj" class="btn btn-sm" title="Solve IK directly above selected object">Move Above</button>
+            </div>
+          </div>
+          <div id="object-status-msg" class="tiny-note">
+            Select a workpiece or move TCP within 45 mm to grasp.
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL 6: ENGINEERING ANALYSIS & WORKSPACE -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>06 // ENGINEERING ANALYSIS</h2>
+        </div>
+        <div class="panel-body">
+          <div class="tab-bar">
+            <button class="tab-btn active" data-tab="tab-kin">Kinematics</button>
+            <button class="tab-btn" data-tab="tab-dyn">Torque/Vel</button>
+            <button class="tab-btn" data-tab="tab-ws">2D Envelope</button>
+          </div>
+
+          <!-- TAB A: HOMOGENEOUS MATRIX & POSE -->
+          <div id="tab-kin" class="tab-content active">
+            <div class="metric-grid">
+              <div class="metric-card">
+                <span>Base Radial Dist</span>
+                <strong id="ana-radial">0.0 mm</strong>
+              </div>
+              <div class="metric-card">
+                <span>3D Euclidean Dist</span>
+                <strong id="ana-dist3d">730.0 mm</strong>
+              </div>
+              <div class="metric-card">
+                <span>Euler (R / P / Y)</span>
+                <strong id="ana-euler">0° / 0° / 0°</strong>
+              </div>
+              <div class="metric-card">
+                <span>Reach Utilization</span>
+                <strong id="ana-reach-pct">100.0%</strong>
+              </div>
+            </div>
+            <div class="matrix-label">Homogeneous Transform T<sub>0</sub><sup>5</sup> (mm):</div>
+            <pre id="fk-matrix-display" class="matrix-box"></pre>
+          </div>
+
+          <!-- TAB B: VELOCITY & QUASI-STATIC TORQUE -->
+          <div id="tab-dyn" class="tab-content">
+            <div class="form-row-3">
+              <div class="field">
+                <label for="mass-payload">Payload (kg)</label>
+                <input type="number" id="mass-payload" value="0.50" min="0" max="10" step="0.1" />
+              </div>
+              <div class="field">
+                <label for="mass-upper">Upper m2 (kg)</label>
+                <input type="number" id="mass-upper" value="1.20" min="0.1" max="10" step="0.1" />
+              </div>
+              <div class="field">
+                <label for="mass-fore">Forearm m3 (kg)</label>
+                <input type="number" id="mass-fore" value="0.80" min="0.1" max="10" step="0.1" />
+              </div>
+            </div>
+            <div class="form-row-2">
+              <div class="field">
+                <label for="mass-wrist">Wrist+Grip m4 (kg)</label>
+                <input type="number" id="mass-wrist" value="0.45" min="0.05" max="5" step="0.05" />
+              </div>
+              <div class="field">
+                <label for="design-payload-limit">Design Capacity (kg)</label>
+                <input type="number" id="design-payload-limit" value="1.50" min="0.1" max="20" step="0.1" />
+              </div>
+            </div>
+
+            <div class="metric-grid">
+              <div class="metric-card">
+                <span>Shoulder Static &tau;<sub>2</sub></span>
+                <strong id="ana-tau-shoulder">0.00 N·m</strong>
+              </div>
+              <div class="metric-card">
+                <span>Elbow Static &tau;<sub>3</sub></span>
+                <strong id="ana-tau-elbow">0.00 N·m</strong>
+              </div>
+              <div class="metric-card">
+                <span>TCP Linear Speed</span>
+                <strong id="ana-tcp-vel">0.0 mm/s</strong>
+              </div>
+              <div class="metric-card">
+                <span>Payload Margin</span>
+                <strong id="ana-payload-status" class="text-ok">OK (33%)</strong>
+              </div>
+            </div>
+            <p class="assumption-note">
+              *Model: Quasi-static cantilever gravity torque ($\tau = \sum r_i \times m_i g$) with point masses at link centroids ($g=9.81\text{ m/s}^2$). Dynamic inertial/Coriolis forces excluded.
+            </p>
+          </div>
+
+          <!-- TAB C: 2D SAGITTAL WORKSPACE PROJECTION -->
+          <div id="tab-ws" class="tab-content">
+            <canvas id="workspace-2d-canvas" width="290" height="190"></canvas>
+            <div class="tiny-note">
+              Sagittal $(R, Z)$ reachable envelope computed from exact link lengths and joint limits. Cyan dot: current TCP.
+            </div>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- BOTTOM DOCK: LIVE CHART.JS TELEMETRY & STATUS BAR -->
+    <footer class="bottom-dock">
+      <div class="dock-header">
+        <div class="dock-tabs">
+          <button class="chart-tab active" data-chart="angles">Joint Angles (° vs s)</button>
+          <button class="chart-tab" data-chart="position">TCP Position (mm vs s)</button>
+          <button class="chart-tab" data-chart="velocity">Joint Velocities (°/s vs s)</button>
+        </div>
+        <div class="dock-controls">
+          <span id="sim-clock" class="mono-tag">t = 0.00 s</span>
+          <button id="btn-clear-charts" class="btn btn-xs">Clear Telemetry</button>
+        </div>
+      </div>
+
+      <div class="chart-canvas-wrap">
+        <canvas id="telemetry-chart"></canvas>
+      </div>
+
+      <div class="statusbar">
+        <span id="status-system-msg">SYSTEM READY — 5-DOF Kinematic Solver Online | Analytical IK Verified</span>
+        <span>Coordinate Convention: ISO Right-Handed (+Z Vertical)</span>
+      </div>
+    </footer>
+  </main>
+
+  <!-- ENGINEERING DOCUMENTATION MODAL -->
+  <div id="help-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>MechArm Engineering Reference — Kinematics &amp; Coordinate Conventions</h2>
+        <button id="btn-close-modal" class="btn btn-xs">Close ✕</button>
+      </div>
+      <div class="modal-body">
+        <h3>1. Coordinate System Convention (ISO Right-Handed)</h3>
+        <p>
+          The base frame <code>{0}</code> sits at the bottom center of the rotating pedestal:
+          <strong>+X</strong> points forward, <strong>+Y</strong> points left, and <strong>+Z</strong> points vertically upward along Joint 1's rotation axis.
+          At the home pose (<code>θ₁ = θ₂ = θ₃ = θ₄ = θ₅ = 0°</code>), all links align vertically along <code>+Z</code>.
+        </p>
+
+        <h3>2. Forward Kinematics (Homogeneous Transformations)</h3>
+        <p>
+          Each joint applies a 4×4 homogeneous transform combining rotation and link translation along local Z:
+        </p>
+        <pre class="doc-code">T₀⁵ = Rz(θ₁) · Tz(L₁) · Ry(θ₂) · Tz(L₂) · Ry(θ₃) · Tz(L₃) · Ry(θ₄) · Tz(L₄ + L₅) · Rz(θ₅)</pre>
+        <p>
+          With cumulative planar pitch angles <code>θ₂₃ = θ₂ + θ₃</code> and <code>θ₂₃₄ = θ₂ + θ₃ + θ₄</code>:
+        </p>
+        <pre class="doc-code">r = L₂·sin(θ₂) + L₃·sin(θ₂₃) + (L₄ + L₅)·sin(θ₂₃₄)
+Z = L₁ + L₂·cos(θ₂) + L₃·cos(θ₂₃) + (L₄ + L₅)·cos(θ₂₃₄)
+X = r·cos(θ₁),   Y = r·sin(θ₁)</pre>
+
+        <h3>3. Analytical Inverse Kinematics (Wrist Decoupling)</h3>
+        <p>
+          Given target TCP <code>(X, Y, Z)</code>, desired tool pitch <code>φ = θ₂₃₄</code> (angle from +Z), and roll <code>ψ</code>:
+        </p>
+        <pre class="doc-code">1. θ₁ = atan2(Y, X)
+2. r_w = √(X² + Y²) - (L₄ + L₅)·sin(φ)
+   z_w = (Z - L₁) - (L₄ + L₅)·cos(φ)
+3. D = (r_w² + z_w² - L₂² - L₃²) / (2·L₂·L₃)
+4. θ₃ = ±atan2(√(1 - D²), D)   [+ Elbow-Down, - Elbow-Up]
+5. θ₂ = atan2(r_w, z_w) - atan2(L₃·sin(θ₃), L₂ + L₃·cos(θ₃))
+6. θ₄ = φ - θ₂ - θ₃,   θ₅ = ψ</pre>
+
+        <h3>4. Engineering Assumptions &amp; Limitations</h3>
+        <ul>
+          <li><strong>Rigid Body Assumption:</strong> Structural deflection of links and gear backlash are neglected.</li>
+          <li><strong>Quasi-Static Torques:</strong> Computed torques represent static gravitational holding loads at link centers of mass, excluding inertial acceleration and Coriolis terms.</li>
+          <li><strong>Overhead Singularity:</strong> When <code>X = 0</code> and <code>Y = 0</code>, <code>θ₁</code> is mathematically degenerate; the solver preserves the current base yaw angle.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

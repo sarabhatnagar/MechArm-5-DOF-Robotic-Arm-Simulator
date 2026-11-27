@@ -1,0 +1,19 @@
+{
+  "name": "mecharm-simulator",
+  "version": "1.0.0",
+  "description": "MechArm - Interactive 3D 5-DOF Robotic Arm Kinematics, Dynamics & Motion Planning Simulator",
+  "main": "index.html",
+  "scripts": {
+    "start": "npx serve ."
+  },
+  "keywords": [
+    "robotics",
+    "kinematics",
+    "threejs",
+    "inverse-kinematics",
+    "forward-kinematics",
+    "mechanical-engineering",
+    "simulation"
+  ],
+  "license": "MIT"
+}
