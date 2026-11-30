@@ -1,5 +1,3 @@
-Copy paste link into browser to view project: http://127.0.0.1:5500/index.html
-
 # MechArm — Interactive 3D Robotic Arm & Biomechanical Movement Simulator
 
 **MechArm** is an interactive, browser-based 3D simulation of a 5-jointed mechanical arm. Built with HTML, CSS, JavaScript, Three.js, and Chart.js, it allows anyone—from engineering students to biomedical researchers—to explore how multi-jointed limbs move through 3D space, reach target objects, and handle physical loads.
